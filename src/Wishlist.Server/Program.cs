@@ -14,7 +14,6 @@ using Wishlist.Server.Services;
 var builder=WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDb>(o=>o.UseNpgsql(builder.Configuration.GetConnectionString("Database")??throw new InvalidOperationException("Set ConnectionStrings__Database.")));
 builder.Services.AddScoped<GiftService>();builder.Services.AddScoped<AccountService>();
-builder.Services.AddScoped<GiftDraftService>();
 builder.Services.AddSingleton<DarimMetrics>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TelegramLoginCodes>();
@@ -145,31 +144,6 @@ if(demo)app.MapPost("/auth/demo/{index:int}",async(int index,HttpContext ctx,App
 var api=app.MapGroup("/api").RequireAuthorization();
 api.AddEndpointFilter(async(context,next)=>{var ctx=context.HttpContext;if(ctx.Request.Method is not("GET" or "HEAD" or "OPTIONS")&&!ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase))await ctx.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(ctx);return await next(context);});
 app.MapWishlistSharing(api);
-var drafts = api.MapGroup("/gift-drafts");
-drafts.AddEndpointFilter(async (context, next) =>
-{
-    context.HttpContext.Response.Headers.CacheControl = "private, no-store";
-    return await next(context);
-});
-drafts.MapGet("", (HttpContext ctx, GiftDraftService service) => service.List(UserId(ctx), ctx.RequestAborted));
-drafts.MapGet("/{id:guid}", (Guid id, HttpContext ctx, GiftDraftService service) =>
-    service.Get(UserId(ctx), id, ctx.RequestAborted));
-drafts.MapPost("", (GiftDraftCreate input, HttpContext ctx, GiftDraftService service) =>
-    service.Create(UserId(ctx), input, ctx.RequestAborted));
-drafts.MapPut("/{id:guid}", (Guid id, GiftDraftUpdate input, HttpContext ctx, GiftDraftService service) =>
-    service.Update(UserId(ctx), id, input, ctx.RequestAborted));
-drafts.MapDelete("/{id:guid}", async (Guid id, int version, HttpContext ctx, GiftDraftService service) =>
-{
-    await service.Delete(UserId(ctx), id, version, ctx.RequestAborted);
-    return Results.NoContent();
-});
-drafts.MapPost("/{id:guid}/publish", (Guid id, GiftDraftPublish input, HttpContext ctx, GiftDraftService service) =>
-    service.Publish(UserId(ctx), id, input.Version, ctx.RequestAborted));
-drafts.MapGet("/{id:guid}/photo/{version:guid}", async (Guid id, Guid version, HttpContext ctx, GiftDraftService service) =>
-{
-    var photo = await service.Photo(UserId(ctx), id, version, ctx.RequestAborted);
-    return photo == null ? Results.NotFound() : Results.File(photo.Data, photo.ContentType);
-});
 api.MapCardArtwork();
 static Guid UserId(HttpContext ctx)=>Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var id)?id:throw new RuleException("Войдите снова.",401);
 app.MapGet(OhmywishesOptions.CallbackPath,async(HttpContext ctx,OhmywishesOAuth oauth,OhmywishesSync sync)=>{
