@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        UBUNTU_APT_MIRROR: https://azure.archive.ubuntu.com/ubuntu
     environment:
       ASPNETCORE_ENVIRONMENT: Staging
       DarimTest__Enabled: 'true'
