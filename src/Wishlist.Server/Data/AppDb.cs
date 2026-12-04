@@ -21,11 +21,14 @@ public class AppDb(DbContextOptions<AppDb> options):DbContext(options) {
  public DbSet<GiftShare> Shares=>Set<GiftShare>();public DbSet<Notice> Notices=>Set<Notice>();
  public DbSet<OhmywishesConnection> OhmywishesConnections=>Set<OhmywishesConnection>();
  public DbSet<GiftPhoto> GiftPhotos=>Set<GiftPhoto>();
+  public DbSet<GiftDraft> GiftDrafts=>Set<GiftDraft>();
+  public DbSet<GiftDraftPhoto> GiftDraftPhotos=>Set<GiftDraftPhoto>();
  public DbSet<CardArtwork> CardArtwork=>Set<CardArtwork>();
  public DbSet<CompanyMembership> Memberships=>Set<CompanyMembership>();
  public DbSet<GiftPublication> GiftPublications=>Set<GiftPublication>();
  protected override void OnModelCreating(ModelBuilder b) {
   WishlistSharingModel.Configure(b);
+  GiftDraft.Configure(b);
   b.Entity<AppUser>().HasIndex(x=>x.TelegramId).IsUnique();b.Entity<AppUser>().Property(x=>x.Name).HasMaxLength(100);
   b.Entity<AppUser>().HasOne<Company>().WithMany().HasForeignKey(x=>x.CompanyId).OnDelete(DeleteBehavior.Restrict);
   b.Entity<Company>().Property(x=>x.Name).HasMaxLength(100);b.Entity<Company>().HasIndex(x=>x.InviteHash).IsUnique();

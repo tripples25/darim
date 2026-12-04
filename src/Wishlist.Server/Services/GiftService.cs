@@ -36,7 +36,10 @@ public class GiftService(AppDb db, OhmywishesOptions? options = null, WishlistLi
         return gifts.Select(g => View(g, userId, people, company, held.Contains(g.Id))).ToArray();
     }
 
-    public async Task<GiftDto> Create(Guid id, GiftInput input, CancellationToken ct = default)
+    public Task<GiftDto> Create(Guid id, GiftInput input, CancellationToken ct = default)
+        => CreateWithPhoto(id, input, null, ct);
+
+    internal async Task<GiftDto> CreateWithPhoto(Guid id, GiftInput input, GiftDraftPhoto? photo, CancellationToken ct)
     {
         await User(id);
         var gift = Gift.New(null, id, input);
@@ -52,9 +55,17 @@ public class GiftService(AppDb db, OhmywishesOptions? options = null, WishlistLi
             }
             await UpdatePhoto(gift, write, ct);
         }
-        await db.SaveChangesAsync();
+        if (photo != null)
+        {
+            gift.PhotoVersion = Guid.NewGuid();
+            db.GiftPhotos.Add(new() { GiftId = gift.Id, Data = photo.Data, ContentType = photo.ContentType });
+        }
+        await db.SaveChangesAsync(ct);
         return gift.View(id, await People([gift]));
     }
+
+    internal async Task<GiftDto?> FindOwned(Guid owner, Guid id)
+        => (await Read(owner, db.Gifts.Where(g => g.OwnerId == owner && g.Id == id))).SingleOrDefault();
 
     public async Task Delete(Guid userId, Guid giftId, CancellationToken ct)
     {
