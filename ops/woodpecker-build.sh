@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+ubuntu_apt_mirror=https://azure.archive.ubuntu.com/ubuntu
 project="darim-ci-${CI_PIPELINE_NUMBER:?}"
 verification="darim-ci-verify-${CI_PIPELINE_NUMBER}"
 runtime="darim-ci-runtime-${CI_PIPELINE_NUMBER}"
@@ -32,7 +33,7 @@ if { [ "${CI_PIPELINE_EVENT:-}" = manual ] && [ "${DARIM_SKIP_TESTS:-}" = true ]
     git log -1 --format=%B HEAD | grep -Fxq '[darim skip tests]'; }; then
   echo 'Explicit opt-in: skipping test suites. Runtime migration and health checks still apply.'
 else
-  docker build -f ops/Dockerfile.ci -t darim-ci-tools:dotnet10 .
+  docker build --build-arg "UBUNTU_APT_MIRROR=$ubuntu_apt_mirror" -f ops/Dockerfile.ci -t darim-ci-tools:dotnet10 .
   # Host networking refers to the isolated CI daemon, not the VPS host.
   docker run --rm --name "$verification" --label darim.ci.verification=true \
     --label "darim.ci.pipeline=$CI_PIPELINE_NUMBER" --network host --volumes-from "$HOSTNAME" \
@@ -41,7 +42,7 @@ else
     darim-ci-tools:dotnet10 sh ops/verify.sh &
   wait "$!"
 fi
-docker build --label "org.opencontainers.image.revision=${CI_COMMIT_SHA:?}" \
+docker build --build-arg "UBUNTU_APT_MIRROR=$ubuntu_apt_mirror" --label "org.opencontainers.image.revision=${CI_COMMIT_SHA:?}" \
   --label "io.darim.ci.pipeline=$CI_PIPELINE_NUMBER" -t "darim:$CI_COMMIT_SHA" .
 
 # Verify the exact runtime image that will be published.
