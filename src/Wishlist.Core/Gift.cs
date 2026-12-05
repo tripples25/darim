@@ -9,6 +9,8 @@ public class GiftShare
  public int JoinOrder { get; set; }
  public bool Bought { get; set; }
  public string? OriginalJson { get; set; }
+ public string? BookingTitle { get; set; }
+ public bool Delivered { get; set; }
 }
 public class GiftPublication { public Guid GiftId { get; set; } public Guid CompanyId { get; set; } }
 public partial class Gift {
@@ -60,7 +62,7 @@ public partial class Gift {
   if (Unlimited)
   {
    if (input.Action == "reserve") SelectVariant(input.VariantId, input.VariantsVersion);
-   ActOnUnlimitedGift(userId, input.Action);
+   ActOnUnlimitedGift(userId, input);
    return;
   }
   switch(input.Action) {
@@ -99,24 +101,44 @@ public partial class Gift {
   if(DonorId==userId)DonorId=Shares.OrderBy(x=>x.JoinOrder).ThenBy(x=>x.UserId).First().UserId;
   SplitOpen=true;Slots=Math.Max(2,Shares.Count);
  }
- private void ActOnUnlimitedGift(Guid userId, string action)
+ private static string? NormalizeBookingTitle(string? title)
+ {
+  var trimmed = title?.Trim();
+  Require((trimmed?.Length ?? 0) <= 160, "Название брони: не более 160 символов.", 400);
+  return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+ }
+
+ private void ActOnUnlimitedGift(Guid userId, GiftActionInput input)
  {
   var reservation = Shares.SingleOrDefault(share => share.UserId == userId);
-  switch (action)
+  if (input.Action == "reserve")
   {
-   case "reserve":
-    Require(reservation == null, "Вы уже забронировали этот подарок.");
-    Shares.Add(new() { GiftId = Id, UserId = userId, OriginalJson = JsonSerializer.Serialize(Details) });
+   Require(reservation == null, "Вы уже забронировали этот подарок.");
+   Shares.Add(new()
+   {
+    GiftId = Id, UserId = userId, OriginalJson = JsonSerializer.Serialize(Details),
+    BookingTitle = NormalizeBookingTitle(input.BookingTitle)
+   });
+   return;
+  }
+  Require(input.Action is "buy" or "cancel" or "name-booking" or "mark-delivered",
+   "Для этого желания доступны отдельные брони.");
+  if (reservation == null) throw new RuleException("У вас нет брони на этот подарок.", 403);
+  switch (input.Action)
+  {
+   case "name-booking":
+    reservation.BookingTitle = NormalizeBookingTitle(input.BookingTitle);
+    break;
+   case "mark-delivered":
+    reservation.Delivered = true;
     break;
    case "buy":
    case "cancel":
-    if (reservation == null) throw new RuleException("У вас нет брони на этот подарок.", 403);
+    Require(!reservation.Delivered, "Подарок уже вручён.");
     Require(!reservation.Bought, "Подарок уже куплен.");
-    if (action == "buy") reservation.Bought = true;
+    if (input.Action == "buy") reservation.Bought = true;
     else Shares.Remove(reservation);
     break;
-   default:
-    throw new RuleException("Для этого желания доступны отдельные брони.");
   }
  }
 
@@ -125,7 +147,7 @@ public partial class Gift {
   OriginalJson = JsonSerializer.Serialize(Details);
   SelectedVariantJson = variant == null ? null : JsonSerializer.Serialize(variant);
  }
- public GiftDto View(Guid viewer, IReadOnlyDictionary<Guid,PersonDto> people) {
+ public GiftDto View(Guid viewer, IReadOnlyDictionary<Guid,PersonDto> people, bool showUnlimitedBookings = false) {
   var owner = people[OwnerId] with { Contact = null, AvatarUrl = null };
   if(viewer==OwnerId)return new(Id,owner,Details,Archived,null,FromOhmywishes:OhmywishesKey!=null,
    PhotoVersion:PhotoVersion,
@@ -138,8 +160,15 @@ public partial class Gift {
    var participation = new ParticipationDto(reserved ? "solo" : "free", reservation?.Bought == true,
     0, 0, reserved, reserved, null);
    var original = reservation?.OriginalJson is { } json ? JsonSerializer.Deserialize<GiftInput>(json) : null;
+   var ownBooking = reservation == null ? null : new OwnUnlimitedBookingDto(reservation.BookingTitle, reservation.Delivered);
+   var bookings = showUnlimitedBookings && !Archived
+    ? new UnlimitedBookingsDto(Shares.Count(share => !share.Delivered),
+      Shares.Where(share => share.BookingTitle != null)
+       .OrderBy(share => share.BookingTitle, StringComparer.Ordinal).ThenBy(share => share.Delivered)
+       .Select(share => new UnlimitedBookingDto(share.BookingTitle!, share.Delivered)).ToArray())
+    : null;
    return new(Id, owner, Details, Archived, participation, original,
-    PhotoVersion: PhotoVersion, Unlimited: true);
+    PhotoVersion: PhotoVersion, Unlimited: true, UnlimitedBookings: bookings, OwnUnlimitedBooking: ownBooking);
   }
   var mine=DonorId==viewer || Shares.Any(x=>x.UserId==viewer);
   var state=new ParticipationDto(Mode,Bought,Slots,Shares.Count,mine,DonorId==viewer,
