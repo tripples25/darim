@@ -59,6 +59,7 @@ public class AppDb(DbContextOptions<AppDb> options):DbContext(options) {
   b.Entity<Gift>().HasOne<AppUser>().WithMany().HasForeignKey(x=>x.DonorId).OnDelete(DeleteBehavior.Restrict);
   b.Entity<Gift>().HasMany(x=>x.Shares).WithOne().HasForeignKey(x=>x.GiftId).OnDelete(DeleteBehavior.Cascade);
   b.Entity<GiftShare>().HasKey(x=>new{x.GiftId,x.UserId});b.Entity<GiftShare>().HasOne<AppUser>().WithMany().HasForeignKey(x=>x.UserId).OnDelete(DeleteBehavior.Restrict);
+  b.Entity<GiftShare>().Property(x=>x.BookingTitle).HasMaxLength(160);
   b.Entity<Notice>().HasIndex(x=>new{x.UserId,x.Created});b.Entity<Notice>().HasOne<AppUser>().WithMany().HasForeignKey(x=>x.UserId).OnDelete(DeleteBehavior.Cascade);
   b.Entity<Gift>().ToTable(t=> {t.HasCheckConstraint("CK_Gift_Mode","\"Mode\" IN ('free','solo','split')");t.HasCheckConstraint("CK_Gift_State","(\"Mode\" = 'free' AND \"DonorId\" IS NULL AND \"Slots\" = 0 AND NOT \"Bought\") OR (\"Mode\" = 'solo' AND \"DonorId\" IS NOT NULL AND \"Slots\" = 0) OR (\"Mode\" = 'split' AND \"DonorId\" IS NOT NULL AND \"Slots\" >= 2)");});
  }

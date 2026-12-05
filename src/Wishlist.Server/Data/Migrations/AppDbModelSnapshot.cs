@@ -166,7 +166,14 @@ namespace Wishlist.Server.Data.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BookingTitle")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.Property<bool>("Bought")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Delivered")
                         .HasColumnType("boolean");
 
                     b.Property<int>("JoinOrder")

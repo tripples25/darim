@@ -5,6 +5,35 @@ public class GiftTests {
  readonly Guid owner=Guid.NewGuid(), alice=Guid.NewGuid(), bob=Guid.NewGuid(), outsider=Guid.NewGuid();
  Gift New() => Gift.New(Guid.NewGuid(),owner,new("Кофемолка", Price:12000));
  Dictionary<Guid,PersonDto> People() => new(){[owner]=new(owner,"Получатель"),[alice]=new(alice,"Алиса","@alice"),[bob]=new(bob,"Боб","@bob"),[outsider]=new(outsider,"Другой")};
+ [Fact]
+ public void UnlimitedBookingCanBeNamedAndDeliveredWithoutLeavingTheList()
+ {
+  var gift = New();
+  gift.Unlimited = true;
+  gift.Act(alice, new("reserve"), 3, false);
+  gift.Act(alice, new("buy"), 3, false);
+  gift.Act(alice, new("name-booking", BookingTitle: " Книга 1 "), 3, false);
+  gift.Act(bob, new("reserve", BookingTitle: "Книга 1"), 3, false);
+  gift.Act(outsider, new("reserve"), 3, false);
+  Assert.Equal(3, gift.View(bob, People(), showUnlimitedBookings: true).UnlimitedBookings!.ActiveCount);
+  Assert.Throws<RuleException>(() => gift.Act(alice, new("cancel"), 3, false));
+  gift.Act(alice, new("mark-delivered"), 3, false);
+  gift.Act(alice, new("mark-delivered"), 3, false);
+  gift.Act(bob, new("cancel"), 3, false);
+  var bookings = gift.View(bob, People(), showUnlimitedBookings: true).UnlimitedBookings!;
+  Assert.Equal(1, bookings.ActiveCount);
+  Assert.Equal(new UnlimitedBookingDto("Книга 1", true), Assert.Single(bookings.Named));
+  Assert.Null(gift.View(owner, People(), showUnlimitedBookings: true).UnlimitedBookings);
+  Assert.Null(gift.View(bob, People()).UnlimitedBookings);
+  Assert.True(gift.View(alice, People()).OwnUnlimitedBooking!.Delivered);
+  Assert.Throws<RuleException>(() => gift.Act(bob, new("name-booking", BookingTitle: "Чужая бронь"), 3, false));
+  Assert.Throws<RuleException>(() => gift.Act(outsider, new("name-booking", BookingTitle: new string('я', 161)), 3, false));
+  gift.Act(outsider, new("mark-delivered"), 3, false);
+  gift.Act(alice, new("name-booking", BookingTitle: " "), 3, false);
+  bookings = gift.View(bob, People(), showUnlimitedBookings: true).UnlimitedBookings!;
+  Assert.Equal(0, bookings.ActiveCount);
+  Assert.Empty(bookings.Named);
+ }
  [Fact] public void OwnerContactIsNotExposedInPublicGiftView(){var people=People();people[owner]=new(owner,"Получатель","private-contact");Assert.Null(New().View(bob,people).Owner.Contact);}
  [Fact] public void SplitCoordinatorVisibleOnlyToParticipantsAndChangesAfterTransfer(){var g=New();g.Act(alice,new("split",2),3,true);g.Act(bob,new("join"),3,true);Assert.Equal(alice,g.View(bob,People()).Participation!.CoordinatorId);Assert.Null(g.View(outsider,People()).Participation!.CoordinatorId);g.Act(alice,new("transfer",UserId:bob),3,true);Assert.Equal(bob,g.View(alice,People()).Participation!.CoordinatorId);}
  [Fact] public void OwnerCannotReserveOwnGift() => Assert.Throws<RuleException>(()=>New().Act(owner,new("reserve"),3,true));

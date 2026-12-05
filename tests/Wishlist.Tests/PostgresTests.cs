@@ -87,9 +87,22 @@ public class PostgresTests(PostgresFixture fixture) {
   Assert.Null(Assert.Single(await service.Mine(owner), card => card.Id == gift.Id).Participation);
 
   await service.Change(alice, gift.Id, action: new("buy"));
+  await service.Change(alice, gift.Id, action: new("name-booking", BookingTitle: "Книга 1"));
+  var beforeDelivery = Assert.Single(await service.List(carol), card => card.Id == gift.Id).UnlimitedBookings!;
+  Assert.Equal(2, beforeDelivery.ActiveCount);
+  Assert.Equal(new UnlimitedBookingDto("Книга 1", false), Assert.Single(beforeDelivery.Named));
   await service.Change(bob, gift.Id, action: new("cancel"));
   Assert.True(Assert.Single(await service.Giving(alice)).Participation!.Bought);
   Assert.Empty(await service.Giving(bob));
+  Assert.Null(Assert.Single(await service.Mine(owner), card => card.Id == gift.Id).UnlimitedBookings);
+  Assert.Null(Assert.Single(await service.Giving(alice)).UnlimitedBookings);
+  var denied = await Assert.ThrowsAsync<RuleException>(() =>
+   service.Change(bob, gift.Id, action: new("mark-delivered")));
+  Assert.Equal(403, denied.Status);
+  await service.Change(alice, gift.Id, action: new("mark-delivered"));
+  var afterDelivery = Assert.Single(await service.List(carol), card => card.Id == gift.Id).UnlimitedBookings!;
+  Assert.Equal(0, afterDelivery.ActiveCount);
+  Assert.Equal(new UnlimitedBookingDto("Книга 1", true), Assert.Single(afterDelivery.Named));
   Assert.True(await Try(carol, gift.Id, "reserve"));
  }
 

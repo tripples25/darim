@@ -130,7 +130,8 @@ public class GiftService(AppDb db, OhmywishesOptions? options = null, WishlistLi
 
         if (action != null)
         {
-            var continuing = action.Action is "leave" or "transfer" or "cancel" or "buy" or "close-split" && before.Contains(id);
+            var continuing = action.Action is "leave" or "transfer" or "cancel" or "buy" or "close-split"
+                or "name-booking" or "mark-delivered" && before.Contains(id);
             if (id == gift.OwnerId) throw new RuleException("Нельзя выбрать собственный подарок.", 403);
             if (!continuing)
             {
@@ -311,11 +312,11 @@ public class GiftService(AppDb db, OhmywishesOptions? options = null, WishlistLi
 
     private GiftDto View(Gift gift, Guid user, IReadOnlyDictionary<Guid, PersonDto> people, Guid? company, bool held)
     {
-        var dto = gift.View(user, people);
+        var dto = gift.View(user, people, showUnlimitedBookings: company != null && !held);
         if (dto.Participation == null) return dto;
         var synchronized = gift.OhmywishesWebId != null && reservations?.Enabled == true && options?.WebApiEnabled == true;
         if (synchronized && gift.Mode == "free" && gift.OhmywishesOccupied)
-            return dto with { Participation = new("external", false, 0, 0, false, false, null) };
+            return dto with { Participation = new("external", false, 0, 0, false, false, null), UnlimitedBookings = null };
         if (held || company != null && gift.Mode == "split" && gift.CompanyId != company)
             return dto with { Participation = new("occupied", gift.Bought, 0, 0, false, false, null), Original = null, SelectedVariant = null };
         return dto;
