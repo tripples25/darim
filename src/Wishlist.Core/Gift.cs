@@ -121,7 +121,7 @@ public partial class Gift {
    });
    return;
   }
-  Require(input.Action is "buy" or "cancel" or "name-booking" or "mark-delivered",
+  Require(input.Action is "buy" or "cancel" or "name-booking" or "mark-delivered" or "undo-delivery",
    "Для этого желания доступны отдельные брони.");
   if (reservation == null) throw new RuleException("У вас нет брони на этот подарок.", 403);
   switch (input.Action)
@@ -131,6 +131,9 @@ public partial class Gift {
     break;
    case "mark-delivered":
     reservation.Delivered = true;
+    break;
+   case "undo-delivery":
+    reservation.Delivered = false;
     break;
    case "buy":
    case "cancel":

@@ -6,6 +6,22 @@ public class GiftTests {
  Gift New() => Gift.New(Guid.NewGuid(),owner,new("Кофемолка", Price:12000));
  Dictionary<Guid,PersonDto> People() => new(){[owner]=new(owner,"Получатель"),[alice]=new(alice,"Алиса","@alice"),[bob]=new(bob,"Боб","@bob"),[outsider]=new(outsider,"Другой")};
  [Fact]
+ public void UndoDeliveryKeepsTheTitleAndReactivatesOnlyTheDonorsBooking()
+ {
+  var gift = New();
+  gift.Unlimited = true;
+  gift.Act(alice, new("reserve", BookingTitle: "Книга 1"), 3, false);
+  gift.Act(alice, new("buy"), 3, false);
+  gift.Act(alice, new("mark-delivered"), 3, false);
+  Assert.Throws<RuleException>(() => gift.Act(bob, new("undo-delivery"), 3, false));
+  gift.Act(alice, new("undo-delivery"), 3, false);
+  gift.Act(alice, new("undo-delivery"), 3, false);
+  var view = gift.View(alice, People(), showUnlimitedBookings: true);
+  Assert.Equal(new OwnUnlimitedBookingDto("Книга 1", false), view.OwnUnlimitedBooking);
+  Assert.True(view.Participation!.Bought);
+  Assert.Equal(1, view.UnlimitedBookings!.ActiveCount);
+ }
+ [Fact]
  public void UnlimitedBookingCanBeNamedAndDeliveredWithoutLeavingTheList()
  {
   var gift = New();
