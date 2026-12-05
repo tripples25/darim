@@ -131,7 +131,7 @@ public class GiftService(AppDb db, OhmywishesOptions? options = null, WishlistLi
         if (action != null)
         {
             var continuing = action.Action is "leave" or "transfer" or "cancel" or "buy" or "close-split"
-                or "name-booking" or "mark-delivered" && before.Contains(id);
+                or "name-booking" or "mark-delivered" or "undo-delivery" && before.Contains(id);
             if (id == gift.OwnerId) throw new RuleException("Нельзя выбрать собственный подарок.", 403);
             if (!continuing)
             {
